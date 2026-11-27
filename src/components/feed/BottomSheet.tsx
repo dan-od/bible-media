@@ -9,10 +9,11 @@
  * row above it, so the title has the full width.
  */
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, MinTapTarget, Spacing } from '@/constants/theme';
+import { useKeyboardOverlap } from '@/hooks/use-keyboard-overlap';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { SHEET_TYPE, type SheetLayout } from '@/lib/sheet-fit';
@@ -33,6 +34,10 @@ export function BottomSheet({
   const { colors, scheme } = useTheme();
   const reduced = useReducedMotion();
   const [anim] = useState(() => new Animated.Value(0));
+  // The sheet sits above the keyboard, and its 88% cap is of the space left there,
+  // so a field and its Save button are never under the keyboard.
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const lift = useKeyboardOverlap(frame);
 
   useEffect(() => {
     Animated.timing(anim, {
@@ -60,7 +65,7 @@ export function BottomSheet({
   );
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View ref={frame} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View
         style={[
           StyleSheet.absoluteFill,
@@ -69,33 +74,37 @@ export function BottomSheet({
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" onPress={onClose} />
       </Animated.View>
 
-      <Animated.View
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          { backgroundColor: colors.background, transform: [{ translateY }] },
-        ]}>
-        <View style={[styles.grab, { backgroundColor: colors.hairline }]} />
-        <View testID="sheet-head" style={layout.accessible ? styles.headStacked : styles.head}>
-          {layout.accessible ? <View style={styles.closeRow}>{close}</View> : null}
-          <Text
-            testID="sheet-title"
-            maxFontSizeMultiplier={layout.title.maxMultiplier}
-            style={[styles.title, !layout.accessible && styles.titleBeside, { color: colors.text }]}>
-            {title}
-          </Text>
-          {layout.accessible ? null : close}
-        </View>
-        <ScrollView testID="sheet-body" style={styles.body} bounces={false} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </Animated.View>
+      <View testID="sheet-space" style={[styles.space, { bottom: lift }]} pointerEvents="box-none">
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            { backgroundColor: colors.background, transform: [{ translateY }] },
+          ]}>
+          <View style={[styles.grab, { backgroundColor: colors.hairline }]} />
+          <View testID="sheet-head" style={layout.accessible ? styles.headStacked : styles.head}>
+            {layout.accessible ? <View style={styles.closeRow}>{close}</View> : null}
+            <Text
+              testID="sheet-title"
+              maxFontSizeMultiplier={layout.title.maxMultiplier}
+              style={[styles.title, !layout.accessible && styles.titleBeside, { color: colors.text }]}>
+              {title}
+            </Text>
+            {layout.accessible ? null : close}
+          </View>
+          <ScrollView testID="sheet-body" style={styles.body} bounces={false} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </Animated.View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Everything above the keyboard (all of the screen when it's down).
+  space: { position: 'absolute', top: 0, left: 0, right: 0 },
   sheet: {
     position: 'absolute',
     left: 0,

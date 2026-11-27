@@ -7,6 +7,7 @@ import { StepScaffold } from '@/components/onboarding/StepScaffold';
 import { Button } from '@/components/ui/Button';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useAccount } from '@/hooks/use-account';
+import { useBackPress } from '@/hooks/use-back-press';
 import { useTheme } from '@/hooks/use-theme';
 import { checkDateOfBirth, DOB_WHY } from '@/lib/account-copy';
 
@@ -45,6 +46,12 @@ export default function AboutYou() {
     await cancelSignIn();
     router.dismissTo('/you');
   };
+  // The code has been used, so there's no step to go back to: Android's back is
+  // Cancel, never a return to the email screen with a sign-in half done. Not while
+  // the profile is being created.
+  useBackPress(() => {
+    if (!busy) void onCancel();
+  });
 
   const digits = (set: (v: string) => void, max: number) => (t: string) => set(t.replace(/\D/g, '').slice(0, max));
 
