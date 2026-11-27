@@ -7,6 +7,7 @@ import { StepScaffold } from '@/components/onboarding/StepScaffold';
 import { Button } from '@/components/ui/Button';
 import { Fonts } from '@/constants/theme';
 import { useAccount } from '@/hooks/use-account';
+import { useBackPress } from '@/hooks/use-back-press';
 import { useTheme } from '@/hooks/use-theme';
 import { COPY_LINE } from '@/lib/account-copy';
 
@@ -39,6 +40,10 @@ export default function CopyToAccount() {
     await cancelSignIn();
     router.dismissTo('/you');
   };
+  // Android's back is Not now: nothing copied, no one signed in. Not while copying.
+  useBackPress(() => {
+    if (!busy) void onNotNow();
+  });
 
   return (
     <StepScaffold

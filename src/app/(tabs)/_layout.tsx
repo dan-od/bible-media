@@ -40,8 +40,11 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textSecondary,
         // The wrapper carries the background and top border (full width); keep
-        // the inner bar transparent so it doesn't draw a second border.
-        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0 },
+        // the inner bar transparent so it doesn't draw a second border. Android
+        // gives the bar elevation 8, which on a transparent view draws a grey
+        // shadow box around and through it; the wrapper's border does that job.
+        // (iOS has no elevation.)
+        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
         tabBarItemStyle: { minHeight: MinTapTarget },
         tabBarLabelStyle: { fontFamily: Fonts.sansMedium, fontSize: 11 },
       }}>

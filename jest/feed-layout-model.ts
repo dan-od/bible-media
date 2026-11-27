@@ -29,7 +29,22 @@ export const DEVICES: Record<390 | 375, Device> = {
   375: { name: 'iPhone SE', width: 375, height: 667, insetTop: 20, insetBottom: 0 },
 };
 
-/** The bottom tab bar's height above the home indicator (React Navigation's iOS default). */
+/**
+ * A Pixel 9 (API 36 emulator, 1080x2424 at 420dpi), edge to edge, measured in dp
+ * from the running app: the status bar above the header, and below the tab bar
+ * the gesture handle or the 3-button bar. At the largest display size (540dpi) the
+ * window is 320dp wide, narrower than any iPhone. Font size steps only to 200% on
+ * Android, and large text there grows less than linearly; this model grows it
+ * linearly, which only makes passages taller than they are.
+ */
+export const ANDROID_DEVICES: Device[] = [
+  { name: 'Pixel 9, gesture navigation', width: 411.4, height: 923.4, insetTop: 54.1, insetBottom: 24 },
+  { name: 'Pixel 9, 3-button navigation', width: 411.4, height: 923.4, insetTop: 54.1, insetBottom: 47.6 },
+  { name: 'Pixel 9, largest display size, gesture navigation', width: 320, height: 718.2, insetTop: 52.1, insetBottom: 24 },
+  { name: 'Pixel 9, largest display size, 3-button navigation', width: 320, height: 718.2, insetTop: 52.1, insetBottom: 48 },
+];
+
+/** The bottom tab bar's height above the home indicator (React Navigation's default; 49.1dp measured on Android). */
 const TAB_BAR = 49;
 
 type Run = { text: string; font: FontMetrics; size: number; letterSpacing?: number };

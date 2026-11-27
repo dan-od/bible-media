@@ -23,9 +23,18 @@ import { pageSnapOffsets } from '@/lib/snap';
 import { PAGE_PADDING, verseLayout } from '@/lib/verse-fit';
 import { useCollection } from '@/hooks/use-collection';
 import { useProfile } from '@/hooks/use-profile';
+import { useBackPress } from '@/hooks/use-back-press';
 import { useSheetLayout } from '@/hooks/use-sheet-layout';
 
 type Sheet = { type: 'actions' | 'compare' | 'context' | 'note'; passageId: string } | null;
+
+/**
+ * The passage the reader last came to rest on. Android rebuilds the whole screen
+ * when the system text or display size changes (the reader goes to Settings and
+ * comes back); the JavaScript runtime survives that, so the feed reopens here
+ * rather than at the first passage. Memory only: a fresh launch starts at the top.
+ */
+let restingPassage: string | null = null;
 
 export default function FeedScreen() {
   const insets = useSafeAreaInsets();
@@ -96,7 +105,13 @@ export default function FeedScreen() {
     }
     return tops;
   }, [feed, pageHeights, pageMinHeight]);
-  const pending = useRef<string | null>(null);
+  const pending = useRef<string | null>(restingPassage);
+  /** The passage whose page holds offset `y`. */
+  const passageAt = (y: number) => {
+    let at: string | null = null;
+    for (const item of feed) if ((pageTops[item.passage.id] ?? Infinity) <= y + 1) at = item.passage.id;
+    return at;
+  };
   const handledAt = useRef<string | undefined>(undefined);
 
   const scrollToPending = useCallback(() => {
@@ -108,6 +123,9 @@ export default function FeedScreen() {
     for (const item of feed) {
       if (item.passage.id === id) {
         scrollRef.current?.scrollTo({ y, animated: false });
+        // Where the feed now rests: a later text-size relayout nudges around this,
+        // not back to where it was before the jump.
+        lastY.current = y;
         pending.current = null;
         return;
       }
@@ -129,6 +147,8 @@ export default function FeedScreen() {
   const [phrases, setPhrases] = useState<Record<string, Set<string>>>({});
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Android back closes an open sheet, as its X does, rather than leaving the feed.
+  useBackPress(() => setSheet(null), sheet !== null);
 
   useEffect(() => {
     if (!toast) return;
@@ -207,9 +227,11 @@ export default function FeedScreen() {
           }}
           onMomentumScrollEnd={(e) => {
             lastY.current = e.nativeEvent.contentOffset.y;
+            restingPassage = passageAt(lastY.current);
           }}
           onScrollEndDrag={(e) => {
             lastY.current = e.nativeEvent.contentOffset.y;
+            restingPassage = passageAt(lastY.current);
           }}
           scrollEventThrottle={16}
           // Until every page is measured, plain paging (pages are one feed area
