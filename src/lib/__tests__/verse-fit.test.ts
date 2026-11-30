@@ -132,3 +132,40 @@ it('scales the lead-in linearly until its own ceiling, from the same measurement
     expect(layout.leadInSize).toBeCloseTo(Math.min(LEAD_IN_FONT_SIZE * scale, verseCeiling(390, scale).leadIn), 5);
   }
 });
+
+// The collapse turns on the size the platform actually renders. iOS scales
+// linearly; Android runs its non-linear curve (lib/android-font-scale), which
+// enlarges the verse far less, so the rail almost never collapses there. The
+// same nominal font scale can keep the rail on Android while collapsing it on
+// iOS — that was the bug: Android readers lost the rail for text that never grew.
+describe('the collapse follows the platform, not just the nominal size', () => {
+  const ANDROID_STEPS = [1, 1.15, 1.3, 1.5, 1.8, 2.0];
+
+  it('renders the verse smaller on Android than iOS at the same font scale', () => {
+    const ios = verseLayout({ windowWidth: 411.4, fontScale: 2.0, platform: 'ios' });
+    const android = verseLayout({ windowWidth: 411.4, fontScale: 2.0, platform: 'android' });
+    expect(android.verseSize).toBeLessThan(ios.verseSize);
+    expect(android.verseSize / 34).toBeCloseTo(1.22, 1);
+  });
+
+  it('never collapses on a normal-width Android phone, even at 200%', () => {
+    for (const width of [390, 411.4]) {
+      for (const scale of ANDROID_STEPS) {
+        expect(verseLayout({ windowWidth: width, fontScale: scale, platform: 'android' }).collapsed).toBe(false);
+      }
+    }
+  });
+
+  it('collapses on Android only at the narrowest display size (320dp), from 180% up', () => {
+    const collapsed = (scale: number) => verseLayout({ windowWidth: 320, fontScale: scale, platform: 'android' }).collapsed;
+    expect(collapsed(1.5)).toBe(false);
+    expect(collapsed(1.8)).toBe(true);
+    expect(collapsed(2.0)).toBe(true);
+  });
+
+  it('still collapses on iOS at the same width and scale where Android does not', () => {
+    // Where the fix matters: iOS AX1 collapses a 390pt screen; Android 200% does not.
+    expect(verseLayout({ windowWidth: 390, fontScale: 1.786, platform: 'ios' }).collapsed).toBe(true);
+    expect(verseLayout({ windowWidth: 390, fontScale: 2.0, platform: 'android' }).collapsed).toBe(false);
+  });
+});
