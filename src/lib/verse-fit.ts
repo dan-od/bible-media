@@ -12,14 +12,21 @@
  *   the verse ceiling is about 63pt, above iOS's own 60pt title at AX5; a test
  *   fails if new content pushes it under that floor.
  * - The rail collapses when the column beside it would be too narrow for that
- *   word at the current size. Collapsed, the verse runs the full width and the
- *   actions move to a labelled control at the end of the passage.
+ *   word at the size the platform will actually render. Collapsed, the verse
+ *   runs the full width and the actions move to a labelled control at the end of
+ *   the passage. "Actually render" matters on Android, which scales large text
+ *   far less than the nominal font scale (lib/android-font-scale); using the
+ *   nominal scale collapsed the rail for sizes that never grow the verse enough
+ *   to need it. iOS scales linearly, so its behaviour is unchanged.
  *
  * Both thresholds are measured, never a named text size, so they follow the
- * library, the screen width and the fonts.
+ * library, the screen width, the fonts and the platform's own scaling.
  */
+import { Platform } from 'react-native';
+
 import { MinTapTarget, ReadingColumnEm, RootFontSize, Spacing } from '@/constants/theme';
 import WORD_METRICS from '@/data/word-metrics.json';
+import { appliedFontMultiplier } from '@/lib/android-font-scale';
 
 export interface WordMetrics {
   /** Widest run in the passage verses, in the display serif, in em. */
@@ -149,16 +156,23 @@ export function verseLayout({
   windowWidth,
   fontScale,
   metrics = WORD_METRICS,
+  platform = Platform.OS,
 }: {
   windowWidth: number;
   fontScale: number;
   metrics?: WordMetrics;
+  /** Which platform's font-scaling curve to apply; defaults to the running one. */
+  platform?: string;
 }): VerseLayout {
   const ceiling = verseCeiling(windowWidth, fontScale, metrics);
   const verseMaxMultiplier = maxMultiplierFor(ceiling.verse, VERSE_FONT_SIZE);
   const leadInMaxMultiplier = maxMultiplierFor(ceiling.leadIn, LEAD_IN_FONT_SIZE);
-  const verseSize = VERSE_FONT_SIZE * Math.min(fontScale, verseMaxMultiplier);
-  const leadInSize = LEAD_IN_FONT_SIZE * Math.min(fontScale, leadInMaxMultiplier);
+  // The size the platform renders: RN scales the base size by the system font
+  // scale (non-linearly on Android), capped at the ceiling's multiplier. The
+  // collapse below turns on this, so it follows what the reader actually sees.
+  const verseSize = VERSE_FONT_SIZE * Math.min(appliedFontMultiplier(fontScale, VERSE_FONT_SIZE, platform), verseMaxMultiplier);
+  const leadInSize =
+    LEAD_IN_FONT_SIZE * Math.min(appliedFontMultiplier(fontScale, LEAD_IN_FONT_SIZE, platform), leadInMaxMultiplier);
 
   const railScale = Math.min(Math.max(fontScale, 1), RAIL_MAX_SCALE);
   const rail = railMetrics(railScale);

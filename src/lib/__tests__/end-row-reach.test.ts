@@ -16,8 +16,8 @@ import { SYSTEM_TEXT_SIZES, verseLayout } from '@/lib/verse-fit';
 const BOTTOM_PADDING = 24; // FeedCard's section padding below the end row
 
 /** Whether, for the tallest passage at this size, some rest offset shows its whole end row. */
-function endRowReachable(device: Device, fontScale: number) {
-  const layout = verseLayout({ windowWidth: device.width, fontScale });
+function endRowReachable(device: Device, fontScale: number, platform?: string) {
+  const layout = verseLayout({ windowWidth: device.width, fontScale, platform });
   const viewport = feedViewport(device, fontScale);
   const passages = getPassages();
 
@@ -61,20 +61,32 @@ describe.each([390, 375] as const)('on a %spt phone', (width) => {
   );
 });
 
-// Android: the measured Pixel 9 geometry, at every Android font size step above the
-// breakpoint (Android stops at 200%).
+// Android: the measured Pixel 9 geometry, using Android's own non-linear text
+// scaling (lib/android-font-scale). Because that enlarges the verse far less
+// than iOS, the rail stays up to 200% at a normal width — there is no end row to
+// reach there. It collapses only at the narrowest display size (320dp), from
+// 180% up; the end row must be reachable for those.
 const ANDROID_SIZES = SYSTEM_TEXT_SIZES.filter((s) => s.name.startsWith('Android'));
 describe.each(ANDROID_DEVICES.map((d) => [d.name, d] as const))('on a %s', (_name, device) => {
-  const collapsedSizes = ANDROID_SIZES.filter((s) => verseLayout({ windowWidth: device.width, fontScale: s.scale }).collapsed);
+  const collapsedSizes = ANDROID_SIZES.filter(
+    (s) => verseLayout({ windowWidth: device.width, fontScale: s.scale, platform: 'android' }).collapsed,
+  );
+  const narrow = device.width <= 360; // only the largest display size narrows the window this far
 
-  it('has sizes above the breakpoint to check', () => {
-    expect(collapsedSizes.map((s) => s.name)).toContain('Android 200%');
+  it('keeps the rail up to 200% at a normal width, and collapses only on the narrowest display', () => {
+    if (narrow) expect(collapsedSizes.map((s) => s.name)).toContain('Android 200%');
+    else expect(collapsedSizes).toEqual([]);
   });
 
-  it.each(collapsedSizes.map((s) => [s.name, s.scale] as const))(
-    'can rest with the end row fully in view for the tallest passage at %s',
-    (_name2, fontScale) => {
-      expect(endRowReachable(device, fontScale)).toEqual(expect.objectContaining({ restsWithRowInView: true }));
-    },
-  );
+  // Only the narrow (largest-display) devices collapse, so only they have an end row to reach.
+  if (collapsedSizes.length) {
+    it.each(collapsedSizes.map((s) => [s.name, s.scale] as const))(
+      'can rest with the end row fully in view for the tallest passage at %s',
+      (_name2, fontScale) => {
+        expect(endRowReachable(device, fontScale, 'android')).toEqual(
+          expect.objectContaining({ restsWithRowInView: true }),
+        );
+      },
+    );
+  }
 });
