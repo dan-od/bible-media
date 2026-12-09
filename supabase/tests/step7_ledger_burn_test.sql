@@ -19,16 +19,16 @@ insert into consents (user_id, kind, version) values
 insert into batches values
 ('e1_phone', '[
   {"kind":"star","client_id":"e5000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":34,"verse_start":18,"verse_end":18}},
+   "passage":{"book":"Psalms","chapter":34,"verse_start":18,"verse_end":18}},
   {"kind":"note","client_id":"e5000000-0000-4000-8000-000000000002","created_at":"2026-10-01T00:00:00Z",
    "updated_at":"2026-10-01T00:00:00Z","body":"my mum died in March","visibility":"private",
-   "passage":{"book":"Psalm","chapter":34,"verse_start":18,"verse_end":18}},
+   "passage":{"book":"Psalms","chapter":34,"verse_start":18,"verse_end":18}},
   {"kind":"words","client_id":"e5000000-0000-4000-8000-000000000003","created_at":"2026-10-01T00:00:00Z",
    "own_words":"grieving my mum"}
 ]'),
 ('e3_phone', '[
   {"kind":"star","client_id":"e5000000-0000-4000-8000-000000000009","created_at":"2026-10-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":34,"verse_start":18,"verse_end":18}}
+   "passage":{"book":"Psalms","chapter":34,"verse_start":18,"verse_end":18}}
 ]');
 
 create table e_ids (client_id uuid);

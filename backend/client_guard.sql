@@ -22,6 +22,15 @@
 --                  USAGE on its schema and EXECUTE on it. Only deliberate client RPCs
 --                  may be called; everything else runs past RLS for nobody's benefit
 --                  (is_minor(uuid) would let an adult probe which accounts are minors).
+--   author_exposed a client role can SELECT author_id on a table that also carries
+--                  is_anonymous. RLS filters rows, not columns, so anonymity is held
+--                  at the column level (author_public, migration 9): if author_id is
+--                  readable the masking is bypassable straight off the base table.
+--                  Any new is_anonymous table must hide author_id too, or allow this.
+--
+-- The guard also prints, after it passes, the full read surface of each client role
+-- table by table and column by column, so a reviewer can see exactly what anon and
+-- the signed-in role can SELECT and a new exposure is visible on the run that adds it.
 --
 -- Functions are checked in the schemas this project creates: public, and private,
 -- where the helpers RLS policies call live. A policy needs its helpers to be
@@ -40,7 +49,7 @@ create temp table allowed (object text, rule text, why text not null, primary ke
 -- the caller itself (auth.uid()) before touching anything.
 insert into allowed (object, rule, why) values
   ('claim_records(jsonb,uuid)', 'auth_definer',
-   'The app copies its local records into the account (sync/supabase-server). Writes only the caller''s rows; refuses ids another account owns.'),
+   'The app copies its local records into the account (sync/supabase-server). Writes the caller''s own rows (refuses ids another account owns), resolves theme labels against the curated set without ever creating one, and may add a verse coordinate to passage_refs (shared, but not personal data).'),
   ('my_records()', 'auth_definer',
    'The app pulls the account''s records on sign-in. Returns only the caller''s rows.'),
   ('create_profile(text,date,text,text)', 'auth_definer',
@@ -88,7 +97,20 @@ select sig, 'anon_definer' from definers, anon
 union all
 select sig, 'auth_definer' from definers, auth
   where auth.here and has_schema_privilege('authenticated', nspname, 'USAGE')
-    and has_function_privilege('authenticated', oid, 'EXECUTE');
+    and has_function_privilege('authenticated', oid, 'EXECUTE')
+union all
+-- Join to the author_id column so the privilege check only runs for tables that have
+-- it (and by attnum, so it cannot error on a table that doesn't); the is_anonymous
+-- test then narrows to the tables where authorship is meant to be hideable.
+select r.relname, 'author_exposed'
+  from rels r
+  join pg_attribute d on d.attrelid = r.oid and d.attname = 'author_id' and not d.attisdropped
+  cross join anon cross join auth
+  where r.relkind in ('r', 'p')
+    and exists (select 1 from pg_attribute i
+                where i.attrelid = r.oid and i.attname = 'is_anonymous' and not i.attisdropped)
+    and ((anon.here and has_column_privilege('anon', r.oid, d.attnum, 'SELECT'))
+         or (auth.here and has_column_privilege('authenticated', r.oid, d.attnum, 'SELECT')));
 
 do $$
 declare
@@ -113,6 +135,31 @@ begin
   raise notice 'client guard passed: % relations in public and % definer functions checked', checked,
     (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname in ('public', 'private') and p.prosecdef);
+end $$;
+
+-- The full read surface, printed so a reviewer sees what each client role can SELECT,
+-- table by table and column by column. A new readable column shows up here on the run
+-- that adds it; a secret one (author_id on an is_anonymous table) fails above instead.
+do $$
+declare
+  role_name text;
+  surface   text;
+begin
+  foreach role_name in array array['anon', 'authenticated'] loop
+    if not exists (select 1 from pg_roles where rolname = role_name) then continue; end if;
+    select string_agg(line, E'\n' order by line) into surface from (
+      select format('  %s(%s)', c.relname,
+                    string_agg(a.attname, ', ' order by a.attnum)) as line
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and has_column_privilege(role_name, c.oid, a.attnum, 'SELECT')
+      group by c.relname
+    ) s;
+    raise notice E'client read surface -- % may SELECT:\n%', role_name,
+      coalesce(surface, '  (nothing)');
+  end loop;
 end $$;
 
 drop table guard_findings;

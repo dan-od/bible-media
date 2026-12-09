@@ -14,6 +14,7 @@
 import { isSynced, type Claimable, type Removal } from '@/data/claimable';
 import type { Mark, Note, NoteVisibility } from '@/data/collection';
 import type { LabelRecord, WordsRecord } from '@/data/profile';
+import { canonicalBookName } from '@/data/search';
 import { getPassages } from '@/data/verseStore';
 
 import type { LocalState, PassageKey } from './claim';
@@ -35,7 +36,9 @@ export interface Snapshot {
   tuned: { client_id: string | null; label: string; created_at: string }[];
 }
 
-const keyOf = (p: PassageKey) => `${p.book}|${p.chapter}|${p.verse_start}|${p.verse_end}`;
+// Key on the canonical book so a server ref ("Psalms") and the curated passage
+// ("Psalm") match despite the spelling split.
+const keyOf = (p: PassageKey) => `${canonicalBookName(p.book)}|${p.chapter}|${p.verse_start}|${p.verse_end}`;
 
 function passageIndex(): Map<string, string> {
   return new Map(

@@ -37,12 +37,12 @@ grant select on batches to authenticated;
 insert into batches values
 ('phone1', '[
   {"kind":"star","client_id":"a1000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"save","client_id":"a2000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"note","client_id":"a3000000-0000-4000-8000-000000000001","created_at":"2026-10-02T00:00:00Z",
    "updated_at":"2026-10-02T00:00:00Z","body":"from the first phone","visibility":"private",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"situation","client_id":"a4000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z","label":"Anxiety"},
   {"kind":"words","client_id":"a5000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z",
    "own_words":"I am stressed and cannot afford rent"},
@@ -53,12 +53,12 @@ insert into batches values
 -- A second phone signed into the same account, with its own local data.
 ('phone2', '[
   {"kind":"star","client_id":"a1000000-0000-4000-8000-000000000002","created_at":"2026-09-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"star","client_id":"a1000000-0000-4000-8000-000000000003","created_at":"2026-09-05T00:00:00Z",
    "passage":{"book":"Matthew","chapter":6,"verse_start":25,"verse_end":27}},
   {"kind":"note","client_id":"a3000000-0000-4000-8000-000000000002","created_at":"2026-09-03T00:00:00Z",
    "updated_at":"2026-09-03T00:00:00Z","body":"from the second phone","visibility":"circle",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"situation","client_id":"a4000000-0000-4000-8000-000000000002","created_at":"2026-09-01T00:00:00Z","label":"Anxiety"},
   {"kind":"situation","client_id":"a4000000-0000-4000-8000-000000000003","created_at":"2026-09-01T00:00:00Z","label":"Grief"},
   {"kind":"words","client_id":"a5000000-0000-4000-8000-000000000002","created_at":"2026-09-01T00:00:00Z",
@@ -70,15 +70,15 @@ insert into batches values
 -- One bad record must not hold back the rest of its batch.
 ('mixed', '[
   {"kind":"note","client_id":"a3000000-0000-4000-8000-000000000009","body":"   ",
-   "passage":{"book":"Psalm","chapter":23,"verse_start":1,"verse_end":1}},
+   "passage":{"book":"Psalms","chapter":23,"verse_start":1,"verse_end":1}},
   {"kind":"save","client_id":"a2000000-0000-4000-8000-000000000009","created_at":"2026-10-03T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":23,"verse_start":1,"verse_end":1}}
+   "passage":{"book":"Psalms","chapter":23,"verse_start":1,"verse_end":1}}
 ]'),
 -- An older edit of phone1's note arriving late must not overwrite the newer one.
 ('stale_edit', '[
   {"kind":"note","client_id":"a3000000-0000-4000-8000-000000000001","created_at":"2026-10-02T00:00:00Z",
    "updated_at":"2026-10-01T00:00:00Z","body":"an older draft","visibility":"private",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}}
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}}
 ]'),
 -- A timestamp from the future is clamped to now.
 ('future', '[
@@ -94,11 +94,11 @@ insert into batches values
 ('stolen', '[
   {"kind":"note","client_id":"a3000000-0000-4000-8000-000000000001","created_at":"2026-10-02T00:00:00Z",
    "updated_at":"2026-12-01T00:00:00Z","body":"overwritten by C2","visibility":"private",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}},
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}},
   {"kind":"words","client_id":"a5000000-0000-4000-8000-000000000001","own_words":"taken"},
   {"kind":"words","client_id":"a5000000-0000-4000-8000-000000000003","own_words":"kept apart"},
   {"kind":"star","client_id":"a1000000-0000-4000-8000-000000000001","created_at":"2026-10-01T00:00:00Z",
-   "passage":{"book":"Psalm","chapter":31,"verse_start":24,"verse_end":24}}
+   "passage":{"book":"Psalms","chapter":31,"verse_start":24,"verse_end":24}}
 ]'),
 ('empty', '[]');
 update batches set b = (select jsonb_agg(e) from (select e from jsonb_array_elements((select b from batches where name = 'phone1')) with ordinality as x(e, i) where i <= 3) s)
@@ -172,7 +172,7 @@ select claim_as('c1000000-0000-4000-8000-000000000001', 'phone2', 'd1000000-0000
 insert into results select 'two phones: the shared star is one row with the earlier time', '1 2026-09-01',
   count(*)||' '||min(s.created_at)::date, count(*) = 1 and min(s.created_at)::date = '2026-09-01'
   from stars s join passage_refs r on r.id = s.passage_ref_id
-  where s.user_id = 'c1000000-0000-4000-8000-000000000001' and r.book = 'Psalm' and r.chapter = 31;
+  where s.user_id = 'c1000000-0000-4000-8000-000000000001' and r.book = 'Psalms' and r.chapter = 31;
 insert into results select 'two phones: each phone''s other stars are kept', '2', count(*)::text, count(*) = 2
   from stars where user_id = 'c1000000-0000-4000-8000-000000000001';
 insert into results select 'two phones: notes from both phones, neither merged', 'from the first phone|from the second phone',

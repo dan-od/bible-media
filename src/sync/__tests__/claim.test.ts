@@ -120,9 +120,9 @@ describe('two phones claim into one account', () => {
     await signIn(phone2, server, A, DEVICE2);
 
     const rows = server.rows(A);
-    expect(rows.stars.map((r) => r.passage.book).sort()).toEqual(['Matthew', 'Psalm']);
+    expect(rows.stars.map((r) => r.passage.book).sort()).toEqual(['Matthew', 'Psalms']);
     // The shared star keeps the earlier time (phone2's).
-    expect(rows.stars.find((r) => r.passage.book === 'Psalm')!.created_at.slice(0, 7)).toBe('2026-09');
+    expect(rows.stars.find((r) => r.passage.book === 'Psalms')!.created_at.slice(0, 7)).toBe('2026-09');
     expect(rows.notes.map((n) => n.body).sort()).toEqual(['Contentment, not more.', 'From the other phone.', 'Rent is due Friday.']);
     expect(rows.situations.map((r) => r.label).sort()).toEqual(['Anxiety', 'Grief', 'Money']);
     expect(rows.words.map((r) => r.text).sort()).toEqual(['I’m stressed and can’t afford rent', 'My dad is ill']);
@@ -214,7 +214,7 @@ describe('a different person signs in on a phone with claimed data', () => {
     expect(isStarred(phone.view().collection, 'joshua-1-9')).toBe(true);
     expect(server.rows(B).stars.map((r) => r.passage.book)).toEqual(['Joshua']);
     expect(server.totalRows(B)).toBe(1);
-    expect(server.rows(A).stars.map((r) => r.passage.book).sort()).toEqual(['Matthew', 'Psalm']);
+    expect(server.rows(A).stars.map((r) => r.passage.book).sort()).toEqual(['Matthew', 'Psalms']);
     expect(server.rows(A).notes).toHaveLength(2);
 
     // A signs back in later: the held note is A's again, and is sent.

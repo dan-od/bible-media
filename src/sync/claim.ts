@@ -16,6 +16,7 @@
 import type { Claimable, Removal } from '@/data/claimable';
 import type { Collection, Mark, Note } from '@/data/collection';
 import type { LabelRecord, StoredProfile, WordsRecord } from '@/data/profile';
+import { canonicalBookName } from '@/data/search';
 import { getPassageById } from '@/data/verseStore';
 
 export interface PassageKey {
@@ -66,7 +67,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 export function passageKey(passageId: string): PassageKey | null {
   const p = getPassageById(passageId);
-  return p ? { book: p.book, chapter: p.chapter, verse_start: p.verseStart, verse_end: p.verseEnd } : null;
+  // Normalise the book to its one canonical spelling on the way in, so the server and
+  // my_records only ever carry "Psalms", never the curated "Psalm".
+  return p ? { book: canonicalBookName(p.book), chapter: p.chapter, verse_start: p.verseStart, verse_end: p.verseEnd } : null;
 }
 
 /** Stamp every unowned record with the account. Persist this before sending anything. */

@@ -1,4 +1,5 @@
 import {
+  canonicalBookName,
   parseReference,
   passagesForThemes,
   resolveReference,
@@ -8,6 +9,21 @@ import {
   themesToRecord,
 } from '@/data/search';
 import { getPassageById } from '@/data/verseStore';
+
+describe('canonicalBookName', () => {
+  it('folds the curated "Psalm" to the canonical "Psalms"', () => {
+    expect(canonicalBookName('Psalm')).toBe('Psalms');
+    expect(canonicalBookName('Psalms')).toBe('Psalms');
+  });
+  it('resolves abbreviations and numbered-book spellings', () => {
+    expect(canonicalBookName('ps')).toBe('Psalms');
+    expect(canonicalBookName('1 cor')).toBe('1 Corinthians');
+    expect(canonicalBookName('song of solomon')).toBe('Song of Songs');
+  });
+  it('returns an unknown book trimmed but unchanged, for validation to reject', () => {
+    expect(canonicalBookName('  Totally Fake Book ')).toBe('Totally Fake Book');
+  });
+});
 
 describe('parseReference', () => {
   it('parses a plain book + chapter', () => {
