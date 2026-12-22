@@ -4,11 +4,13 @@
  * bottom. Each step is one focal task. No counters beyond the "Step N of 5"
  * progress the spec itself shows.
  */
+import { useRef, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen } from '@/components/themed';
 import { Fonts, Spacing } from '@/constants/theme';
+import { useKeyboardOverlap } from '@/hooks/use-keyboard-overlap';
 import { useTheme } from '@/hooks/use-theme';
 
 export function StepScaffold({
@@ -26,10 +28,19 @@ export function StepScaffold({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // The actions are pinned at the bottom, where the keyboard — raised by the
+  // first field's autoFocus — would otherwise cover them with no visible way
+  // forward (Continue, Send code, Not now). Neither platform moves an overlay
+  // out of the keyboard's way under edge-to-edge, so lift the bar above it. The
+  // bar stays pinned, so its measured bottom is stable: the added padding grows
+  // it upward, not past the window edge.
+  const actionsFrame = useRef<ComponentRef<typeof View>>(null);
+  const lift = useKeyboardOverlap(actionsFrame);
 
   return (
     <Screen>
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.five }]}
         keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
@@ -39,12 +50,18 @@ export function StepScaffold({
         </View>
         {children}
       </ScrollView>
-      <View style={[styles.actions, { paddingBottom: insets.bottom + Spacing.four }]}>{actions}</View>
+      <View
+        ref={actionsFrame}
+        testID="step-actions"
+        style={[styles.actions, { paddingBottom: insets.bottom + Spacing.four + lift }]}>
+        {actions}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: { paddingHorizontal: Spacing.five, gap: Spacing.five, paddingBottom: Spacing.five },
   header: { gap: Spacing.two },
   step: { fontFamily: Fonts.sansSemiBold, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase' },

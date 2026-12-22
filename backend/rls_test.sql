@@ -9,10 +9,22 @@ grant usage, select on all sequences in schema public to authenticated;
 revoke update on discussion_replies from authenticated;
 grant update (body) on discussion_replies to authenticated;
 grant execute on function mark_clarified(bigint) to authenticated;
+-- Anonymity is held at the column level (migration 9): author_id must not be readable,
+-- and the blanket SELECT above would undo that. Re-assert the lockdown here, as lines
+-- above do for the discussion_replies update, so the suite tests the real read surface.
+revoke select on discussions, discussion_replies, prayer_requests from authenticated;
+grant select (id, group_id, chapter, question, is_anonymous, created_at, author_public)
+  on discussions to authenticated;
+grant select (id, discussion_id, is_anonymous, body, clarified_by, clarified_at,
+              created_at, author_public)
+  on discussion_replies to authenticated;
+grant select (id, group_id, is_anonymous, body, visibility, answered_at, testimony,
+              last_update_at, created_at, prayed_count, author_public)
+  on prayer_requests to authenticated;
 
 -- ---- fixtures (as owner, bypassing RLS)
 insert into translations values ('KJV','King James Version',true,true);
-insert into passage_refs (book,chapter,verse_start,verse_end) values ('Psalm',31,24,24);
+insert into passage_refs (book,chapter,verse_start,verse_end) values ('Psalms',31,24,24);
 
 insert into auth.users (id) values
   ('11111111-1111-1111-1111-111111111111'),  -- A  adult

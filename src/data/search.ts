@@ -154,6 +154,18 @@ function normaliseBook(raw: string): string {
   return parts.join(' ');
 }
 
+/**
+ * The canonical book name for any spelling the parser accepts ("Psalm" → "Psalms",
+ * "1 cor" → "1 Corinthians"). This is the one stored and sent form: normalise a
+ * passage's book through here on the way into a passage ref so the server and every
+ * local key agree on a single spelling. An unrecognised name is returned trimmed but
+ * otherwise unchanged, so it reaches validation and is rejected there, never silently
+ * rewritten.
+ */
+export function canonicalBookName(book: string): string {
+  return BOOK_LOOKUP.get(normaliseBook(book)) ?? book.trim();
+}
+
 // --- Reference parsing -----------------------------------------------------
 
 export interface ParsedReference {

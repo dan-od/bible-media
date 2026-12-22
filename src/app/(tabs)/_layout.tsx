@@ -4,10 +4,11 @@ import { Tabs } from 'expo-router';
 // @react-navigation/bottom-tabs package installed); BottomTabBar is the default
 // bar we wrap to cap and centre its items.
 import { BottomTabBar } from 'expo-router/build/react-navigation/bottom-tabs/index';
-import { StyleSheet, View, type ColorValue } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 
 import { Fonts, MinTapTarget, TabBarMaxWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { tabLabelsFit } from '@/lib/tab-fit';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
@@ -21,6 +22,10 @@ type FeatherName = keyof typeof Feather.glyphMap;
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  // Above the size where the widest label stops fitting its item, show icons
+  // only rather than truncating "Messages"/"Groups" (lib/tab-fit).
+  const showLabels = tabLabelsFit({ windowWidth: width, fontScale });
 
   return (
     <Tabs
@@ -40,10 +45,14 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textSecondary,
         // The wrapper carries the background and top border (full width); keep
-        // the inner bar transparent so it doesn't draw a second border.
-        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0 },
+        // the inner bar transparent so it doesn't draw a second border. Android
+        // gives the bar elevation 8, which on a transparent view draws a grey
+        // shadow box around and through it; the wrapper's border does that job.
+        // (iOS has no elevation.)
+        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
         tabBarItemStyle: { minHeight: MinTapTarget },
         tabBarLabelStyle: { fontFamily: Fonts.sansMedium, fontSize: 11 },
+        tabBarShowLabel: showLabels,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Feed', tabBarIcon: icon('book-open') }} />
       <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: icon('search') }} />
