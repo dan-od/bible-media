@@ -333,7 +333,7 @@ const PHRASES: Phrase[] = (() => {
  * and fold plurals. Applied to the vocabulary and to the query alike, so the
  * two always meet in the same form.
  */
-function tokenize(s: string): string[] {
+export function tokenize(s: string): string[] {
   return s
     .toLowerCase()
     .replace(/['’‘ʼ]/g, '')

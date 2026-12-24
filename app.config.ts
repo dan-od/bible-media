@@ -55,6 +55,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    'expo-localization',
     // FTS5 made explicit (it is the default): the reading surface's full-text
     // search queries the bundled verse_fts table, which needs the extension
     // compiled into the native SQLite build.

@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { getLocales } from 'expo-localization';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -14,8 +15,10 @@ import {
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CrisisCard } from '@/components/search/CrisisCard';
 import { Screen, ThemedText } from '@/components/themed';
 import { Fonts, MinTapTarget, Spacing } from '@/constants/theme';
+import { isCrisisQuery, resolveCrisisResources } from '@/data/crisis';
 import { rowTag, searchQuery, themesToRecord, type ReferenceRow } from '@/data/search';
 import { SEARCH_COPY, SUGGESTED_WORDS } from '@/data/search-hints';
 import type { Passage } from '@/data/types';
@@ -46,6 +49,13 @@ export default function SearchScreen() {
   const trimmed = query.trim();
   const result = useMemo(() => searchQuery(query), [query]);
 
+  // A query that names acute danger shows a support card above everything, and
+  // is never written to history (see goTo / onSubmitEditing below). The region
+  // is read once; its bundled numbers dial with no signal.
+  const crisis = useMemo(() => isCrisisQuery(query), [query]);
+  const region = useMemo(() => getLocales()[0]?.regionCode ?? null, []);
+  const crisisResources = useMemo(() => resolveCrisisResources(region), [region]);
+
   const openingLine = (passage: Passage): string =>
     renderPassage(passage, profile.translationId)
       .verses.map((v) => v.text)
@@ -56,7 +66,9 @@ export default function SearchScreen() {
   // count is ever shown), then jumps to that passage in the feed. `at` makes
   // opening the same passage twice still count as a new jump.
   const goTo = (passage: Passage, themes: string[]) => {
-    if (trimmed) record(trimmed);
+    // Never let a cry for help land in recent searches — not even with history
+    // on — where the next person to pick up the phone would see it.
+    if (trimmed && !crisis) record(trimmed);
     recordEngagement(themes);
     tapLight();
     setQuery('');
@@ -105,7 +117,7 @@ export default function SearchScreen() {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => {
-              if (trimmed) record(trimmed);
+              if (trimmed && !crisis) record(trimmed);
             }}
             placeholder={SEARCH_COPY.placeholder}
             placeholderTextColor={colors.textSecondary}
@@ -138,6 +150,9 @@ export default function SearchScreen() {
       <Text accessibilityLiveRegion="polite" style={styles.srOnly}>
         {announce}
       </Text>
+
+      {/* Acute-danger card: above everything, results still render below it. */}
+      {crisis && <CrisisCard resources={crisisResources} />}
 
       {showResults ? (
         <ResultsFade heading={result.heading || refAnnounce}>
@@ -223,6 +238,10 @@ export default function SearchScreen() {
             )}
           </ScrollView>
         </ResultsFade>
+      ) : crisis ? (
+        // Crisis query with no passage results: the card above is the whole
+        // response — don't follow it with "try a word for how you're feeling".
+        null
       ) : showEmpty ? (
         <View style={styles.centre}>
           <Feather name="search" size={34} color={colors.textSecondary} />
