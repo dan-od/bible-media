@@ -133,7 +133,20 @@ describe('resolveCrisisResources', () => {
       expect(res.curated).toBe(false);
       expect(res.lines).toHaveLength(0);
       expect(res.emergency).toBeUndefined();
+      // Even with no bundled line, the fallback still reaches a helpline.
+      expect(res.directory).toBeTruthy();
     }
+  });
+
+  describe('every reachable region offers a way to reach a PERSON, not just emergency services', () => {
+    // The structural guard: a region added with only an emergency number — a
+    // card that promises support and delivers none — must fail the build, not
+    // ship quietly. "Reach a person" = a bundled support line OR the directory.
+    it.each([...CURATED_REGIONS, 'ZZ' /* unknown -> fallback */])('%s', (code) => {
+      const r = resolveCrisisResources(code);
+      const reachesPerson = r.lines.length > 0 || Boolean(r.directory);
+      expect(reachesPerson).toBe(true);
+    });
   });
 
   it('never leaks one region\u2019s number into another', () => {

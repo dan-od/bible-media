@@ -30,6 +30,15 @@ export function CrisisCard({ resources }: { resources: CrisisResources }) {
     const sep = Platform.OS === 'ios' ? '&' : '?';
     Linking.openURL(body ? `sms:${sms}${sep}body=${encodeURIComponent(body)}` : `sms:${sms}`).catch(() => {});
   };
+  const openDirectory = (url: string) => {
+    tapLight();
+    Linking.openURL(url).catch(() => {});
+  };
+
+  // Bundled, dialable lines, or — when we carry none for this region — the
+  // online directory. The copy adapts: "these lines are free and open day and
+  // night" is only true when we are actually showing lines.
+  const hasLines = resources.lines.length > 0;
 
   return (
     <View
@@ -43,14 +52,28 @@ export function CrisisCard({ resources }: { resources: CrisisResources }) {
       </View>
 
       <ThemedText variant="body" muted style={styles.body}>
-        {resources.curated
+        {hasLines
           ? 'If you or someone you know is thinking about suicide, or someone is hurting you, please reach out. These lines are free, and open day and night.'
-          : 'If you or someone you know is thinking about suicide, or someone is hurting you, please reach out to someone you trust — a friend, a leader, or a doctor. You don’t have to carry it alone.'}
+          : 'If you or someone you know is thinking about suicide, or someone is hurting you, please reach out. You don’t have to carry it alone.'}
       </ThemedText>
 
-      {resources.lines.map((line) => (
-        <LineRow key={line.org} line={line} onCall={call} onText={text} />
-      ))}
+      {hasLines
+        ? resources.lines.map((line) => <LineRow key={line.org} line={line} onCall={call} onText={text} />)
+        : resources.directory
+          ? (
+            <Pressable
+              onPress={() => openDirectory(resources.directory!)}
+              accessibilityRole="link"
+              accessibilityLabel="Find a helpline near you — opens a directory in your browser"
+              style={[styles.line, styles.directory, { borderTopColor: colors.hairline }]}>
+              <View style={styles.lineText}>
+                <Text style={[styles.org, { color: colors.text }]}>Find a helpline near you</Text>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>Opens a directory for your area</Text>
+              </View>
+              <Feather name="external-link" size={18} color={colors.textSecondary} />
+            </Pressable>
+          )
+          : null}
 
       {resources.emergency ? (
         <Pressable
@@ -144,6 +167,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     flexWrap: 'wrap',
   },
+  directory: { minHeight: MinTapTarget },
   lineText: { flex: 1, minWidth: 120, gap: 2 },
   org: { fontFamily: Fonts.sansMedium, fontSize: 14, lineHeight: 19 },
   note: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 16 },

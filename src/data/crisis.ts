@@ -70,10 +70,16 @@ export interface CrisisResources {
   regionName: string;
   /** True when we carry verified, bundled numbers for this region. */
   curated: boolean;
-  /** The lines to offer, in display order. Empty for the fallback. */
+  /** The lines to offer, in display order. Empty for the directory fallback. */
   lines: CrisisLine[];
   /** The emergency services number, named, e.g. "911". Omitted when unknown. */
   emergency?: string;
+  /**
+   * An online helpline directory, shown when we carry no bundled support line
+   * for the region (a thin or unknown region). It needs a connection, but the
+   * emergency number does not — so between the two, something always works.
+   */
+  directory?: string;
 }
 
 /**
@@ -174,6 +180,8 @@ const CRISIS_PHRASES: string[][] = CRISIS_TERMS.map((t) => tokenize(t)).filter((
  * that country. tel:/sms: are OS handlers, so these work with no network,
  * which is the whole point of bundling them.
  */
+const DIRECTORY = 'https://findahelpline.com';
+
 const CRISIS_RESOURCES: Record<string, CrisisResources> = {
   CA: {
     regionName: 'Canada',
@@ -251,13 +259,21 @@ const CRISIS_RESOURCES: Record<string, CrisisResources> = {
     regionName: 'Ghana',
     curated: true,
     emergency: '112',
-    // No support line confirmed on an official site yet; emergency 112 only (see report).
+    // No support line confirmed on an official site yet, so fall back to the
+    // directory (+ emergency 112) rather than promise support we can't give.
     lines: [],
+    directory: DIRECTORY,
   },
 };
 
-/** The generic fallback for a region we do not carry (or cannot detect). */
-const FALLBACK: CrisisResources = { regionName: 'your area', curated: false, lines: [] };
+/** The fallback for a region we do not carry (or cannot detect): the directory
+ * reaches a helpline online, and the card asks for the local emergency number. */
+const FALLBACK: CrisisResources = {
+  regionName: 'your area',
+  curated: false,
+  lines: [],
+  directory: DIRECTORY,
+};
 
 /**
  * The resources to show, for a region code from expo-localization (e.g. "US").
