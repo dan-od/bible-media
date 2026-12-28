@@ -31,9 +31,12 @@ function RootNavigator() {
   }, [ready, profile.onboarded, segments, router]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    // Portrait everywhere by default; the reading stack (read/_layout) opts into
+    // landscape so a rotated phone gives the reader a far wider column.
+    <Stack screenOptions={{ headerShown: false, orientation: 'portrait' }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="onboarding" />
+      <Stack.Screen name="read" />
       <Stack.Screen name="account" options={{ presentation: 'modal' }} />
     </Stack>
   );

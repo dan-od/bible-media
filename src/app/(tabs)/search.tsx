@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { getLocales } from 'expo-localization';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -14,9 +15,15 @@ import {
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CrisisCard } from '@/components/search/CrisisCard';
+import { FtsSource } from '@/components/search/FtsSource';
 import { Screen, ThemedText } from '@/components/themed';
 import { Fonts, MinTapTarget, Spacing } from '@/constants/theme';
-import { rowTag, searchQuery, themesToRecord, type ReferenceRow } from '@/data/search';
+import type { FtsHit } from '@/data/bible-db';
+import { isWithinCanon } from '@/data/bible-bounds';
+import { isCrisisQuery, resolveCrisisResources } from '@/data/crisis';
+import { canonicalBookName, parseReference, rowTag, searchQuery, themesToRecord, type ReferenceRow } from '@/data/search';
+import { BIBLE_DB_AVAILABLE } from '@/data/use-bible-db';
 import { SEARCH_COPY, SUGGESTED_WORDS } from '@/data/search-hints';
 import type { Passage } from '@/data/types';
 import { renderPassage } from '@/data/verseStore';
@@ -46,6 +53,53 @@ export default function SearchScreen() {
   const trimmed = query.trim();
   const result = useMemo(() => searchQuery(query), [query]);
 
+  // A query that names acute danger shows a support card above everything, and
+  // is never written to history (see goTo / onSubmitEditing below). The region
+  // is read once; its bundled numbers dial with no signal.
+  const crisis = useMemo(() => isCrisisQuery(query), [query]);
+  const region = useMemo(() => getLocales()[0]?.regionCode ?? null, []);
+  const crisisResources = useMemo(() => resolveCrisisResources(region), [region]);
+
+  // A reference with a chapter the canon carries opens the whole-Bible reading
+  // surface (not just the curated feed). "Psalm 151" and other coordinates no
+  // translation has don't resolve — they fall through to the empty state.
+  const parsed = useMemo(() => parseReference(trimmed), [trimmed]);
+  const refWithChapter = parsed !== null && parsed.chapter !== undefined;
+  // A curated reference keeps its existing behaviour (it opens in the feed); only
+  // a reference we don't carry as a curated passage offers "Read" into the full
+  // Bible, so the two never both appear for the same reference.
+  const curatedRef = result.kind === 'reference' && result.passages.length > 0;
+  const readable =
+    parsed !== null &&
+    parsed.chapter !== undefined &&
+    !curatedRef &&
+    isWithinCanon(parsed.book, parsed.chapter, parsed.verse, parsed.verseEnd)
+      ? parsed
+      : null;
+
+  // Full-text search: for any text that isn't a reference or a crisis query, on
+  // native only. Theme results stay first and synchronous; these resolve after
+  // and append below. The source is headless and mounted once (ftsArmed) the
+  // first time a text search runs, so the database never opens on the launch path.
+  const ftsEligible = trimmed !== '' && !crisis && !refWithChapter && BIBLE_DB_AVAILABLE;
+  // null = searching; an array = resolved hits. Mounted (and so the lazy database
+  // connection opened) only while a text search is eligible — never on launch, and
+  // the value is only ever read while eligible, so it needs no reset when it isn't.
+  const [ftsHits, setFtsHits] = useState<FtsHit[] | null>(null);
+
+  // Coordinates the curated theme results already show, so a full-text hit never
+  // repeats a verse that is already on screen above it.
+  const ftsExclude = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of result.passages) {
+      const book = canonicalBookName(p.book);
+      for (let v = p.verseStart; v <= p.verseEnd; v++) s.add(`${book}|${p.chapter}|${v}`);
+    }
+    return s;
+  }, [result]);
+  const ftsReady = ftsHits !== null;
+  const ftsRows = ftsHits ?? [];
+
   const openingLine = (passage: Passage): string =>
     renderPassage(passage, profile.translationId)
       .verses.map((v) => v.text)
@@ -56,7 +110,9 @@ export default function SearchScreen() {
   // count is ever shown), then jumps to that passage in the feed. `at` makes
   // opening the same passage twice still count as a new jump.
   const goTo = (passage: Passage, themes: string[]) => {
-    if (trimmed) record(trimmed);
+    // Never let a cry for help land in recent searches — not even with history
+    // on — where the next person to pick up the phone would see it.
+    if (trimmed && !crisis) record(trimmed);
     recordEngagement(themes);
     tapLight();
     setQuery('');
@@ -65,6 +121,17 @@ export default function SearchScreen() {
   const open = (passage: Passage) => goTo(passage, themesToRecord(passage, result.themes));
   const openBook = (row: ReferenceRow) => {
     if (row.passage) goTo(row.passage, row.passage.themeTags);
+  };
+  // Open a chapter in the reading surface (the whole Bible). Remembers the search
+  // like opening a passage does, but never a crisis query.
+  const openReading = (book: string, chapter: number, verse?: number) => {
+    if (trimmed && !crisis) record(trimmed);
+    tapLight();
+    setQuery('');
+    router.push({
+      pathname: '/read/[book]/[chapter]',
+      params: { book, chapter: String(chapter), ...(verse !== undefined ? { v: String(verse) } : {}) },
+    });
   };
 
   const runRecent = (q: string) => setQuery(q);
@@ -75,10 +142,15 @@ export default function SearchScreen() {
 
   const references = result.references ?? [];
   const hasRefs = references.length > 0;
-  // A bare book name shows its book row(s) even when no feeling matched, so it
-  // is not the (centred) no-results state. Only a genuine miss centres.
-  const showResults = trimmed !== '' && (result.passages.length > 0 || hasRefs);
-  const showEmpty = trimmed !== '' && result.passages.length === 0 && !hasRefs;
+  const hasThemeOrRef = result.passages.length > 0 || hasRefs || readable !== null;
+  // The results area shows for any non-crisis query that has theme/reference
+  // results, or an eligible full-text search that is still running or found
+  // something. A bare book name shows its book row(s) even when no feeling
+  // matched, so it is not the (centred) no-results state. Only a genuine miss
+  // — including a full-text search that resolves to nothing — centres.
+  const showResults =
+    trimmed !== '' && !crisis && (hasThemeOrRef || (ftsEligible && (ftsRows.length > 0 || !ftsReady)));
+  const showEmpty = trimmed !== '' && !crisis && !showResults;
   const showRecent = trimmed === '' && history.entries.length > 0;
 
   // Live-region text: the honest heading (no scores), announced on change.
@@ -105,7 +177,7 @@ export default function SearchScreen() {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => {
-              if (trimmed) record(trimmed);
+              if (trimmed && !crisis) record(trimmed);
             }}
             placeholder={SEARCH_COPY.placeholder}
             placeholderTextColor={colors.textSecondary}
@@ -139,9 +211,40 @@ export default function SearchScreen() {
         {announce}
       </Text>
 
+      {/* Acute-danger card: above everything, results still render below it. */}
+      {crisis && <CrisisCard resources={crisisResources} />}
+
+      {/* Headless: opens the bundled database lazily and reports full-text hits
+          up through onHits. Renders nothing; the section below shows them. */}
+      {ftsEligible && (
+        <FtsSource
+          query={trimmed}
+          translation={profile.translationId}
+          exclude={ftsExclude}
+          onHits={setFtsHits}
+        />
+      )}
+
       {showResults ? (
         <ResultsFade heading={result.heading || refAnnounce}>
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            {/* A reference we don't carry curated: offer the full chapter in reading. */}
+            {readable && (
+              <>
+                <Text style={[styles.caps, { color: colors.textSecondary }]}>Reference</Text>
+                <Pressable
+                  onPress={() => openReading(readable.book, readable.chapter!, readable.verse)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Read ${readable.reference}`}
+                  style={[styles.resultRow, { borderTopColor: colors.hairline }]}>
+                  <View style={styles.resultText}>
+                    <Text style={[styles.opening, { color: colors.text }]}>Read {readable.reference}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={colors.textSecondary} style={styles.chev} />
+                </Pressable>
+              </>
+            )}
+
             {/* Bare book name: the "Read the book of X" row(s) pinned on top. */}
             {hasRefs && (
               <>
@@ -221,8 +324,46 @@ export default function SearchScreen() {
                 What you open from here shapes your feed.
               </ThemedText>
             )}
+
+            {/* Full text: a clearly separate section below the curated results,
+                deduped against them. Opens the verse in the reading surface. */}
+            {ftsEligible && (ftsRows.length > 0 || !ftsReady) && (
+              <View style={hasThemeOrRef ? styles.ftsBlock : undefined}>
+                <Text style={[styles.caps, { color: colors.textSecondary }]}>
+                  {hasThemeOrRef ? 'Also in the full text' : 'In the full text'}
+                </Text>
+                {!ftsReady ? (
+                  <Text style={[styles.ftsSearching, { color: colors.textSecondary }]}>
+                    Searching the {profile.translationId}…
+                  </Text>
+                ) : (
+                  ftsRows.map((h) => (
+                    <Pressable
+                      key={`${h.book}|${h.chapter}|${h.verse}`}
+                      onPress={() => openReading(h.book, h.chapter, h.verse)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Read ${h.book} ${h.chapter}:${h.verse}`}
+                      style={[styles.resultRow, { borderTopColor: colors.hairline }]}>
+                      <View style={styles.resultText}>
+                        <Text style={[styles.caps, { color: colors.textSecondary }]}>
+                          {h.book} {h.chapter}:{h.verse}
+                        </Text>
+                        <Text style={[styles.opening, { color: colors.text }]} numberOfLines={2}>
+                          {h.text}
+                        </Text>
+                      </View>
+                      <Feather name="chevron-right" size={18} color={colors.textSecondary} style={styles.chev} />
+                    </Pressable>
+                  ))
+                )}
+              </View>
+            )}
           </ScrollView>
         </ResultsFade>
+      ) : crisis ? (
+        // Crisis query with no passage results: the card above is the whole
+        // response — don't follow it with "try a word for how you're feeling".
+        null
       ) : showEmpty ? (
         <View style={styles.centre}>
           <Feather name="search" size={34} color={colors.textSecondary} />
@@ -400,6 +541,10 @@ const styles = StyleSheet.create({
   unavailable: { fontFamily: Fonts.sans, fontSize: 13 },
   chev: { marginTop: Spacing.one },
   footerNote: { fontSize: 13, lineHeight: 19, paddingTop: Spacing.four },
+
+  // Full-text section
+  ftsBlock: { paddingTop: Spacing.five },
+  ftsSearching: { fontFamily: Fonts.sans, fontSize: 14, paddingTop: Spacing.two },
 
   // Empty (no-results) — the one centred state
   centre: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.five },

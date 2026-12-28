@@ -20,7 +20,14 @@ const config: ExpoConfig = {
   name: APP_NAME,
   slug: 'bible-media',
   version: '1.0.0',
-  orientation: 'portrait',
+  // The app is portrait throughout, locked per screen in the navigators (see
+  // src/app/_layout). The one exception is the reading surface (src/app/read),
+  // which allows landscape: rotating an iPhone SE nearly doubles the reading
+  // column (375pt -> 667pt), so the chapters whose Hebrew compound names hold
+  // the type below the floor at AX5 (see lib/reading-break) reach a readable
+  // size rotated. Allowing landscape natively here is what makes that per-screen
+  // choice possible; without it iOS would never list a landscape orientation.
+  orientation: 'default',
   icon: './assets/images/icon.png',
   scheme: APP_SCHEME,
   // Respect the OS light/dark setting; verses must honour system text size too.
@@ -48,7 +55,11 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
-    'expo-sqlite',
+    'expo-localization',
+    // FTS5 made explicit (it is the default): the reading surface's full-text
+    // search queries the bundled verse_fts table, which needs the extension
+    // compiled into the native SQLite build.
+    ['expo-sqlite', { enableFTS: true }],
     [
       'expo-splash-screen',
       {

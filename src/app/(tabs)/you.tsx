@@ -157,7 +157,7 @@ export default function YouScreen() {
               <Text style={[styles.settingLabel, { color: colors.text }]}>Keep search history</Text>
               <ThemedText variant="body" muted style={styles.settingDetail}>
                 Recent searches are saved on this device to tune your feed. Off means nothing new is
-                written.
+                written. A search asking for help is never saved, whether this is on or off.
               </ThemedText>
             </View>
             <Switch
