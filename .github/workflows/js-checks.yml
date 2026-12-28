@@ -1,0 +1,35 @@
+name: JS checks
+
+# Typecheck, lint, and the full Jest suite for the app. These run on every pull
+# request and on pushes to main, alongside the backend RLS suite.
+#
+# Expo Router's typed-route declarations (.expo/types/router.d.ts) are generated
+# by the Expo tooling and git-ignored, so a cold CI checkout has no knowledge of
+# any route and `tsc` would fail before it checked a single line of real code.
+# `npx expo customize tsconfig.json` regenerates those declarations without
+# starting the dev server — the approach Expo documents for CI — so it runs
+# before the typecheck.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Expo Router types
+        run: npx expo customize tsconfig.json
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: Test
+        run: npm test
