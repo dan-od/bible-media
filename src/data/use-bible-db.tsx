@@ -51,6 +51,29 @@ export function BibleDbProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * A second, independent connection to the bundled database for the search tab's
+ * full-text search. It is opened lazily — the search screen only mounts this
+ * once the reader runs a text search — so, like the reading provider, it never
+ * touches the launch path. `useNewConnection` keeps its lifecycle separate from
+ * the reading provider's handle on the same file, so navigating out of reading
+ * can't close the connection search is using. `fallback` renders while it opens;
+ * search passes null, since it shows its own "searching" line instead.
+ */
+export function BibleFtsProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  return (
+    <Suspense fallback={fallback}>
+      <SQLiteProvider
+        databaseName={DATABASE_NAME}
+        assetSource={{ assetId: require('../../assets/bible.db') }}
+        options={{ useNewConnection: true }}
+        useSuspense>
+        {children}
+      </SQLiteProvider>
+    </Suspense>
+  );
+}
+
 /** The open database, or null on platforms without it (never null on native). */
 export function useBibleDb(): SQLiteDatabase | null {
   return useSQLiteContext();

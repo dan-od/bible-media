@@ -13,6 +13,12 @@ export function BibleDbProvider({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+// Full-text search is native-only too, so on web this is a pass-through and the
+// search tab's FTS source finds a null database and renders nothing.
+export function BibleFtsProvider({ children }: { children: ReactNode; fallback?: ReactNode }) {
+  return <>{children}</>;
+}
+
 export function useBibleDb(): SQLiteDatabase | null {
   return null;
 }
