@@ -62,7 +62,8 @@
     "db:test": "npx supabase db reset && DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres ./scripts/rls-test.sh --supabase",
     "measure:words": "WRITE_WORD_METRICS=1 jest src/data/__tests__/word-metrics.test.ts",
     "test:bible-db": "jest -c jest.bible-db.config.js",
-    "measure:reading": "WRITE_READING_METRICS=1 jest -c jest.bible-db.config.js reading-metrics"
+    "measure:reading": "WRITE_READING_METRICS=1 jest -c jest.bible-db.config.js reading-metrics",
+    "build:bible-bounds": "node scripts/build-bible-bounds.mjs"
   },
   "private": true
 }

@@ -16,6 +16,7 @@
 import type { Claimable, Removal } from '@/data/claimable';
 import type { Collection, Mark, Note } from '@/data/collection';
 import type { LabelRecord, StoredProfile, WordsRecord } from '@/data/profile';
+import { isWithinCanon } from '@/data/bible-bounds';
 import { canonicalBookName } from '@/data/search';
 import { getPassageById } from '@/data/verseStore';
 
@@ -67,9 +68,16 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 export function passageKey(passageId: string): PassageKey | null {
   const p = getPassageById(passageId);
+  if (!p) return null;
   // Normalise the book to its one canonical spelling on the way in, so the server and
   // my_records only ever carry "Psalms", never the curated "Psalm".
-  return p ? { book: canonicalBookName(p.book), chapter: p.chapter, verse_start: p.verseStart, verse_end: p.verseEnd } : null;
+  const book = canonicalBookName(p.book);
+  // Defence in depth: never send a coordinate the canon doesn't carry. Curated
+  // passages are always in range, so this is a guard for the day a reader stars an
+  // arbitrary verse from reading or full-text search — the same check the server
+  // makes when it mints the ref (migration 13).
+  if (!isWithinCanon(book, p.chapter, p.verseStart, p.verseEnd)) return null;
+  return { book, chapter: p.chapter, verse_start: p.verseStart, verse_end: p.verseEnd };
 }
 
 /** Stamp every unowned record with the account. Persist this before sending anything. */
