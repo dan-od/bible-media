@@ -59,7 +59,17 @@ insert into allowed (object, rule, why) values
   ('mark_clarified(bigint)', 'auth_definer',
    'A group leader marks a reply clarified; RLS cannot protect the column, so this checks rank and raises.'),
   ('archive_group(bigint)', 'auth_definer',
-   'A group leader archives their group (decisions migration). Checks rank and raises.');
+   'A group leader archives their group (decisions migration). Checks rank and raises.'),
+  ('accept_connection(bigint)', 'auth_definer',
+   'The invited party accepts a pending connection. Verifies auth.uid() is the participant who did NOT start the request (requested_by), and that it is still pending; the id only names the row. No client write can reach status=accepted otherwise.'),
+  ('confirm_circle_notes(uuid[])', 'auth_definer',
+   'The owner confirms which of their circle notes a connection may see. Touches only the caller''s own notes (user_id = auth.uid()); until confirmed a circle note is invisible to every connection.'),
+  ('create_connection_invite()', 'auth_definer',
+   'Mints a single-use, high-entropy invite code owned by the caller (connection_invites has no insert policy). Returns the code once; writes only the caller''s own row.'),
+  ('revoke_connection_invite(bigint)', 'auth_definer',
+   'The creator removes one of their own unused codes; refuses any id they do not own. A revoked code then reads exactly like one that never existed.'),
+  ('redeem_connection_invite(text)', 'auth_definer',
+   'Redeems a code into a pending connection requested by the caller; the code''s owner accepts it. Rate-limited in the database (progressive delay + ceilings, per account and per IP). Never reveals whether a code exists: wrong, expired, used and revoked all return the same result.');
 
 create temp table guard_findings as
 with rels as (
