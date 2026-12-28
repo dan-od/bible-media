@@ -196,23 +196,59 @@ Run everything with `npm run test:rls` (bare Postgres, as CI does) or `npm run d
 in for `auth.users`, `auth.uid()` and Supabase's default grants) and the migrations, runs
 the client guard, then the base suite and every file in `supabase/tests`.
 
-## Before circles ship (required)
+## Before circles ship (required) — shipped in step 11
 
 Notes have been marked "My circle" since step 5, and step 7 copies them to the server
 as marked. Every one of those choices was made before the person had a circle to show
 anything to. So turning circles on must not make any of them visible by itself.
 
-The circles work is not done until:
+All three held before circles shipped (migrations 14–16):
 
-1. **Accepting is a server function, and only the person asked can call it.** Today no
-   client can make a connection accepted (migration 6). The checks in
-   `supabase/tests/step7_no_self_connection_test.sql` will fail when that changes;
-   change them as part of this work, not before.
-2. **Existing circle notes are confirmed before any become visible.** When someone's
-   first connection is about to be accepted, they're shown every note they marked "My
-   circle" before that moment. Then they choose which, if any, connections may see. Until
-   they've confirmed, those notes stay visible only to them, enforced by the notes read
-   policy rather than by the app. Notes marked after circles exist don't need this: the
-   choice was made with a circle to show them to.
-3. **A check proves it:** a circle note made before circles shipped, plus an accepted
-   connection with no confirmation, means the connection reads nothing.
+1. **Accepting is a server function, and only the person asked can call it.**
+   `accept_connection(connection_id)` (migration 14) sets a pending row to `accepted`,
+   and refuses unless `auth.uid()` is the participant who did *not* start the request
+   (`connections.requested_by`) and the row is still pending. The connection id names
+   the row; it never establishes identity. The direct client INSERT path is gone — a
+   pending row is created only by redeeming an invite code — which also closes the
+   request-spam vector (security review LOW-4). `step7_no_self_connection_test.sql` was
+   updated to assert these rules.
+2. **Existing circle notes are confirmed before any become visible.** `notes` carries
+   `circle_confirmed_at` (migration 14); a circle note reaches a connection only when it
+   is non-null, enforced in `notes_read`, not the app. The claim never sets it, so every
+   note copied from a phone arrives unconfirmed. `confirm_circle_notes(client_ids[])`
+   (owner-only) sets it — the app calls it for a note the person deliberately marks "My
+   circle" now, and the first-connection flow walks the backlog.
+3. **A check proves it:** `step7_no_self_connection_test.sql` makes an unconfirmed circle
+   note, accepts a connection, and asserts the connection reads nothing until the owner
+   confirms.
+
+## Circles (step 11)
+
+**People are found by an invite code, never a name.** No username, handle, directory or
+search by name. `connection_invites` holds server-generated, single-use codes
+(migration 15): ten characters from a look-alike-free alphabet (~49 bits), not sequential
+and not derived from the user id, with a 24-hour expiry, revocable by their creator. The
+owner reads only their own codes (RLS); nobody else can read a row, so neither a code nor
+a count of outstanding codes leaks. Creation, redemption and revocation are all
+`SECURITY DEFINER` functions. Redemption creates a *pending* connection requested by the
+redeemer; the owner — "the person asked" — accepts it, which is how the owner confirms the
+real redeemer and defends a code that leaked or was screenshotted into a group chat.
+
+**Redemption is rate-limited in the database as a progressive delay.** The first five
+wrong codes in a 15-minute window cost nothing; then each waits a little longer (2s, 4s,
+8s, 16s, capped at 30s), so a mistype never notices but a script dies. Generous ceilings
+sit on top (20 failures / 15 min, 50 / 24h), measured **per account and per IP
+separately** so a fresh account cannot reset an IP's history. A successful redemption
+clears the counter. No account is ever permanently locked — every window rolls. A wrong,
+expired, used or revoked code all return the **same** result; redemption never confirms a
+code exists. The limiter is a pure function (`private.redeem_rate_decision`) of the
+attempt log, so it is tested against seeded history without real waiting. The per-IP key
+comes from the gateway's `x-forwarded-for`; it is good enough to rate-limit, never to
+authorize.
+
+**A minor's status never shows.** An adult may hold a minor's code (handed in person), so
+connecting is allowed and looks identical whether either party is a minor — nothing in the
+connect or accept path reads age. `date_of_birth` was taken off the client read surface
+(migration 16, the author_public pattern): a connection reads the profile but not the
+birth date, closing the one route by which an accepted connection could have learned a
+minor's status. Messaging stays gated by `may_message`, unchanged.

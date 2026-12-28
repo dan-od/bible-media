@@ -21,6 +21,11 @@ grant select (id, discussion_id, is_anonymous, body, clarified_by, clarified_at,
 grant select (id, group_id, is_anonymous, body, visibility, answered_at, testimony,
               last_update_at, created_at, prayed_count, author_public)
   on prayer_requests to authenticated;
+-- A connection's age must not be readable (migration 16): a minor's status is exactly
+-- what date_of_birth reveals. Re-assert the column lockdown the blanket grant above undid.
+revoke select on profiles from authenticated;
+grant select (id, display_name, avatar_url, level, translation_id, created_at)
+  on profiles to authenticated;
 
 -- ---- fixtures (as owner, bypassing RLS)
 insert into translations values ('KJV','King James Version',true,true);
@@ -60,10 +65,11 @@ insert into discussion_replies (id,discussion_id,author_id,is_anonymous,body)
 insert into prayer_requests (id,group_id,author_id,is_anonymous,body)
   values (1,1,'33333333-3333-3333-3333-333333333333',true,'Pray for my exams');
 
--- A's notes
-insert into notes (id,user_id,passage_ref_id,body,visibility) values
-  (1,'11111111-1111-1111-1111-111111111111',1,'my private thought','private'),
-  (2,'11111111-1111-1111-1111-111111111111',1,'shared with circle','circle');
+-- A's notes. Note 2 is a circle note A has confirmed for sharing (migration 14): an
+-- unconfirmed circle note stays invisible to connections, which the step 11 suite proves.
+insert into notes (id,user_id,passage_ref_id,body,visibility,circle_confirmed_at) values
+  (1,'11111111-1111-1111-1111-111111111111',1,'my private thought','private',null),
+  (2,'11111111-1111-1111-1111-111111111111',1,'shared with circle','circle',now());
 
 -- threads: A↔T, B↔T, A↔S
 insert into threads (id) values (1),(2),(3);
