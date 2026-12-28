@@ -45,6 +45,7 @@ export function AccountSection() {
           <ThemedText variant="body" style={styles.line}>
             Signed in as {account.email}
           </ThemedText>
+          <Button label="Your circle" variant="ghost" size="sm" onPress={() => router.push('/account/circle')} />
           {unsent ? (
             <>
               <ThemedText variant="body" muted style={styles.detail}>
